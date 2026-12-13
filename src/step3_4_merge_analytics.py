@@ -16,7 +16,7 @@ def main():
 
     orphan_cnt = int((merged["_merge"] == "left_only").sum())
     matched_cnt = int((merged["_merge"] == "both").sum())
-    print(f"=== TAPŞIRIQ 3: BİRLƏŞDİRMƏ (validate='many_to_one', indicator=True) ===")
+    print("=== TAPŞIRIQ 3: BİRLƏŞDİRMƏ (validate='many_to_one', indicator=True) ===")
     print(f"Cəmi təmiz sifariş: {len(orders):,}")
     print(f"Müştərisi tapılan (both): {matched_cnt:,}")
     print(f"Müştərisi tapılmayan / yetim sifarişlər (left_only): {orphan_cnt:,}")
@@ -39,12 +39,13 @@ def main():
     print(pivot.to_string())
 
     # 4(b). Müştərinin 1-ci və 2-ci sifarişi arasındakı günlərin medianası
-    sorted_v = valid.sort_values(["customer_id", "order_date", "order_id"])
-    first_ord = sorted_v.groupby("customer_id")["order_date"].nth(0)
-    second_ord = sorted_v.groupby("customer_id")["order_date"].nth(1)
+    sorted_v = valid.sort_values(["customer_id", "order_date", "order_id"]).copy()
+    sorted_v["ord_rank"] = sorted_v.groupby("customer_id").cumcount()
+    first_ord = sorted_v.loc[sorted_v["ord_rank"] == 0].set_index("customer_id")["order_date"]
+    second_ord = sorted_v.loc[sorted_v["ord_rank"] == 1].set_index("customer_id")["order_date"]
     diff_days = (second_ord - first_ord).dropna().dt.days
     median_days = diff_days.median()
-    print(f"\n=== TAPŞIRIQ 4(b): 1-Cİ VƏ 2-Cİ SİFARİŞ ARASI GÜNLƏRİN MEDİANASI ===")
+    print("\n=== TAPŞIRIQ 4(b): 1-Cİ VƏ 2-Cİ SİFARİŞ ARASI GÜNLƏRİN MEDİANASI ===")
     print(f"Ən azı 2 sifarişi olan müştəri sayı: {len(diff_days):,} | Mediana: {median_days:.1f} gün")
 
     # 4(c). Gəlirin ən çox olduğu ay və şəhər
@@ -65,7 +66,7 @@ def main():
     bad_merge = orders.loc[orders["status"] == "completed"].merge(raw_cust, on="customer_id", how="inner")
     real_rev = completed["amount"].sum()
     inflated_rev = bad_merge["amount"].sum()
-    print(f"\n=== MARAQLI SUAL: DUBLİKAT MÜŞTƏRİNİN GƏLİRƏ TƏSİRİ ===")
+    print("\n=== MARAQLI SUAL: DUBLİKAT MÜŞTƏRİNİN GƏLİRƏ TƏSİRİ ===")
     print(f"Təmiz gəlir: {real_rev:,.2f} | Dublikatla şişmiş gəlir: {inflated_rev:,.2f} | Süni artım: +{inflated_rev - real_rev:,.2f}")
 
 if __name__ == "__main__":
