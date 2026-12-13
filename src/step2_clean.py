@@ -38,40 +38,63 @@ def normalize_phone(val):
 def clean_customers():
     df = pd.read_json(CUST_FILE, lines=True)
 
-    # 1. Unikallıq: dublikat customer_id-ləri sil
     before = len(df)
     dup_cnt = int(df.duplicated(subset=["customer_id"]).sum())
     df = df.drop_duplicates(subset=["customer_id"], keep="first").copy()
     log_step("customers_drop_duplicates", before, len(df), dup_cnt,
-             "Unikallıq: eyni customer_id təkrarlanır; birləşdirmədə gəliri 2 qat artırmamaq üçün silindi")
+             "Unikallıq: təkrarlanan customer_id-lər birləşdirmədə gəliri 2 qat artırmamaq üçün silindi")
 
-    # 2. Ardıcıllıq: şəhər adlarını 4 standart ada gətir (NFC + strip + mapping)
     before = len(df)
     old_city = df["city"].copy()
     df["city"] = df["city"].apply(normalize_city)
-    changed_city = int((old_city != df["city"]).sum())
-    log_step("customers_standardize_city", before, len(df), changed_city,
-             "Ardıcıllıq: 11 fərqli şəhər yazılışı (BAKU, baki, ' Bakı ', Gence və s.) 4 standart ada gətirildi")
+    log_step("customers_standardize_city", before, len(df), int((old_city != df["city"]).sum()),
+             "Ardıcıllıq: 11 fərqli şəhər yazılışı 4 standart ada gətirildi")
 
-    # 3. Düzgünlük/Ardıcıllıq: telefon nömrələrini vahid (+994-XX-XXXXXXX) formata sal
     before = len(df)
     old_phone = df["phone"].copy()
     df["phone"] = df["phone"].apply(normalize_phone)
-    changed_phone = int((old_phone != df["phone"]).sum())
-    log_step("customers_standardize_phone", before, len(df), changed_phone,
-             "Düzgünlük: müxtəlif telefon formatları (+994 50, 050-, (055)) vahid +994-XX-XXXXXXX formatına salındı")
+    log_step("customers_standardize_phone", before, len(df), int((old_phone != df["phone"]).sum()),
+             "Düzgünlük: müxtəlif telefon formatları +994-XX-XXXXXXX formatına salındı")
 
-    # 4. Tamlıq: boş email-lər (silmirik, çünki sifariş və şəhər analizinə mane olmur)
     before = len(df)
     missing_email = int(df["email"].isna().sum())
     df["email"] = df["email"].fillna("unknown@missing.local")
     log_step("customers_fill_missing_email", before, len(df), missing_email,
-             "Tamlıq: boş email-li müştəriləri silmək əvəzinə placeholder yazıldı ki, sifariş məlumatı itməsin")
+             "Tamlıq: boş email-li müştərilər silinmədi, placeholder yazıldı")
+
+    return df
+
+def clean_orders():
+    df = pd.read_csv(ORD_FILE, keep_default_na=False)
+
+    # 1. Unikallıq: tam dublikat sifarişləri sil
+    before = len(df)
+    dup_cnt = int(df.duplicated(subset=["order_id"]).sum())
+    df = df.drop_duplicates(subset=["order_id"], keep="first").copy()
+    log_step("orders_drop_duplicates", before, len(df), dup_cnt,
+             "Unikallıq: təkrarlanan order_id sətirləri silindi")
+
+    # 2. Ardıcıllıq: status sütununu kiçik hərflə standartlaşdır
+    before = len(df)
+    old_status = df["status"].copy()
+    df["status"] = df["status"].str.strip().str.lower()
+    log_step("orders_standardize_status", before, len(df), int((old_status != df["status"]).sum()),
+             "Ardıcıllıq: 'Completed' dəyərləri 'completed' kimi standartlaşdırıldı")
+
+    # 3. Tamlıq: 'N/A' məbləğli sətirləri sil və float tipinə çevir
+    before = len(df)
+    na_mask = df["amount"] == "N/A"
+    na_cnt = int(na_mask.sum())
+    df = df.loc[~na_mask].copy()
+    df["amount"] = df["amount"].astype(float)
+    log_step("orders_drop_na_amount", before, len(df), na_cnt,
+             "Tamlıq: məbləği 'N/A' olan sifarişlər gəlir analizinə təsir etməmək üçün silindi")
 
     return df
 
 if __name__ == "__main__":
     cust_clean = clean_customers()
-    print("Təmizlənmiş customers shape:", cust_clean.shape)
-    print("City value_counts:\n", cust_clean["city"].value_counts())
-    print("\nİlk 3 təmizlənmiş sətir:\n", cust_clean.head(3).to_string(index=False))
+    ord_clean = clean_orders()
+    print("Orders (hissə 1) shape:", ord_clean.shape)
+    print("Status value_counts:\n", ord_clean["status"].value_counts())
+    print("Amount min / median / max:", ord_clean["amount"].min(), ord_clean["amount"].median(), ord_clean["amount"].max())
