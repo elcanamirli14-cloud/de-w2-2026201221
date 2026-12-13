@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+orders_*.csv
+customers_*.jsonl
+*.parquet
