@@ -1,0 +1,11 @@
+addım,əvvəl_sətir,sonra_sətir,təsir_edən_sətir,səbəb
+customers_drop_duplicates,2248,2221,27,Unikallıq: təkrarlanan customer_id-lər birləşdirmədə gəliri 2 qat artırmamaq üçün silindi
+customers_standardize_city,2221,2221,1312,Ardıcıllıq: 11 fərqli şəhər yazılışı 4 standart ada gətirildi
+customers_standardize_phone,2221,2221,2221,Düzgünlük: müxtəlif telefon formatları +994-XX-XXXXXXX formatına salındı
+customers_fill_missing_email,2221,2221,93,"Tamlıq: boş email-li müştərilər silinmədi, placeholder yazıldı"
+orders_drop_duplicates,61597,61221,376,Unikallıq: təkrarlanan order_id sətirləri silindi
+orders_standardize_status,61221,61221,15173,Ardıcıllıq: 'Completed' dəyərləri 'completed' kimi standartlaşdırıldı
+orders_drop_na_amount,61221,61043,178,Tamlıq: məbləği 'N/A' olan sifarişlər silindi
+orders_drop_negative_amount,61043,60728,315,Düzgünlük: mənfi məbləğli (<=0) xətalı sifarişlər silindi
+orders_drop_future_dates,60728,60611,117,Vaxtında olma: 2027-ci ilə aid qeyri-real gələcək tarixli sifarişlər silindi
+orders_drop_extreme_outliers,60611,60476,135,Dəqiqlik: 500x xətalı ekstremal outlier-lər (amount > 1000) gəliri təhrif etməmək üçün silindi

@@ -67,34 +67,61 @@ def clean_customers():
 def clean_orders():
     df = pd.read_csv(ORD_FILE, keep_default_na=False)
 
-    # 1. Unikallıq: tam dublikat sifarişləri sil
+    # 1. Unikallıq: dublikat order_id
     before = len(df)
     dup_cnt = int(df.duplicated(subset=["order_id"]).sum())
     df = df.drop_duplicates(subset=["order_id"], keep="first").copy()
     log_step("orders_drop_duplicates", before, len(df), dup_cnt,
              "Unikallıq: təkrarlanan order_id sətirləri silindi")
 
-    # 2. Ardıcıllıq: status sütununu kiçik hərflə standartlaşdır
+    # 2. Ardıcıllıq: status standartlaşdırma
     before = len(df)
     old_status = df["status"].copy()
     df["status"] = df["status"].str.strip().str.lower()
     log_step("orders_standardize_status", before, len(df), int((old_status != df["status"]).sum()),
              "Ardıcıllıq: 'Completed' dəyərləri 'completed' kimi standartlaşdırıldı")
 
-    # 3. Tamlıq: 'N/A' məbləğli sətirləri sil və float tipinə çevir
+    # 3. Tamlıq: 'N/A' məbləğlər
     before = len(df)
     na_mask = df["amount"] == "N/A"
-    na_cnt = int(na_mask.sum())
     df = df.loc[~na_mask].copy()
     df["amount"] = df["amount"].astype(float)
-    log_step("orders_drop_na_amount", before, len(df), na_cnt,
-             "Tamlıq: məbləği 'N/A' olan sifarişlər gəlir analizinə təsir etməmək üçün silindi")
+    log_step("orders_drop_na_amount", before, len(df), int(na_mask.sum()),
+             "Tamlıq: məbləği 'N/A' olan sifarişlər silindi")
+
+    # 4. Düzgünlük: mənfi və ya sıfır məbləğlər
+    before = len(df)
+    neg_mask = df["amount"] <= 0
+    df = df.loc[~neg_mask].copy()
+    log_step("orders_drop_negative_amount", before, len(df), int(neg_mask.sum()),
+             "Düzgünlük: mənfi məbləğli (<=0) xətalı sifarişlər silindi")
+
+    # 5. Vaxtında olma: tarix formatı və gələcək (2027) tarixlər
+    before = len(df)
+    df["order_date"] = pd.to_datetime(df["order_date"], format="%d.%m.%Y")
+    future_mask = df["order_date"] > pd.Timestamp("2026-12-31")
+    df = df.loc[~future_mask].copy()
+    log_step("orders_drop_future_dates", before, len(df), int(future_mask.sum()),
+             "Vaxtında olma: 2027-ci ilə aid qeyri-real gələcək tarixli sifarişlər silindi")
+
+    # 6. Dəqiqlik: ekstremal outlier-lər (amount > 1000)
+    before = len(df)
+    out_mask = df["amount"] > 1000
+    df = df.loc[~out_mask].copy()
+    log_step("orders_drop_extreme_outliers", before, len(df), int(out_mask.sum()),
+             "Dəqiqlik: 500x xətalı ekstremal outlier-lər (amount > 1000) gəliri təhrif etməmək üçün silindi")
 
     return df
 
 if __name__ == "__main__":
+    log_rows.clear()
     cust_clean = clean_customers()
     ord_clean = clean_orders()
-    print("Orders (hissə 1) shape:", ord_clean.shape)
-    print("Status value_counts:\n", ord_clean["status"].value_counts())
-    print("Amount min / median / max:", ord_clean["amount"].min(), ord_clean["amount"].median(), ord_clean["amount"].max())
+
+    log_df = pd.DataFrame(log_rows)
+    log_df.to_csv("cleaning_log.csv", index=False, encoding="utf-8")
+
+    print("=== CLEANING LOG (cleaning_log.csv) ===")
+    print(log_df[["addım", "əvvəl_sətir", "sonra_sətir", "təsir_edən_sətir"]].to_string(index=False))
+    print(f"\nYekun customers: {len(cust_clean):,} | Yekun orders: {len(ord_clean):,}")
+    print(f"Təmiz amount -> min: {ord_clean['amount'].min():.2f}, median: {ord_clean['amount'].median():.2f}, max: {ord_clean['amount'].max():.2f}")
